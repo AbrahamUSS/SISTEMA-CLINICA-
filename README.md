@@ -22,8 +22,7 @@ Aplicación web en **Java 17 (Jakarta EE 10 / Servlets + JSP + JSTL + JDBC + JPA
 1. Crea la base de datos y tablas `sistema_clinica` con el script DDL del proyecto.
 2. Ejecuta los scripts ubicados en `src/main/resources/sql/` en el siguiente orden:
    - `vista_medicos.sql`
-   - `procedimientos_medico.sql`
-   - `procedimientos_sistema.sql`
+   - `procedimientos_sistema.sql` *(script unificado con los 52 procedimientos almacenados del sistema)*
    - `datos_ejemplo.sql` *(opcional, carga datos de prueba con fechas vigentes)*
 3. Verifica la conexión en:
    - `src/main/resources/db.properties`

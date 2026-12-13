@@ -1,0 +1,20 @@
+# Maven / Build
+target/
+*.war
+*.ear
+*.jar
+
+# IDEs & Editors
+.idea/
+*.iml
+.classpath
+.project
+.settings/
+.vscode/
+*.swp
+*.swo
+
+# OS & Logs
+.DS_Store
+Thumbs.db
+*.log

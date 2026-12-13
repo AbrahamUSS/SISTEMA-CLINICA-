@@ -1,19 +1,48 @@
 package com.sandovalpurisaca.sistemaclinica.modelo;
 
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.Table;
+import jakarta.persistence.Transient;
+
 import java.io.Serializable;
 
+@Entity
+@Table(name = "paciente")
 public class Paciente implements Serializable {
 
     private static final long serialVersionUID = 1L;
 
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @Column(name = "id_paciente")
     private long idPaciente;
+
+    @Column(name = "id_persona", nullable = false, unique = true)
     private long idPersona;
+
+    @Transient
     private String tipoDocumento;
+
+    @Transient
     private String numeroDocumento;
+
+    @Transient
     private String nombres;
+
+    @Transient
     private String apellidoPaterno;
+
+    @Transient
     private String apellidoMaterno;
+
+    @Transient
     private String telefono;
+
+    @Transient
     private String correo;
 
     public String getNombreCompleto() {

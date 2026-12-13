@@ -1,28 +1,66 @@
 package com.sandovalpurisaca.sistemaclinica.modelo;
 
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.Table;
+import jakarta.persistence.Transient;
+
 import java.io.Serializable;
 import java.time.LocalDate;
 import java.time.LocalTime;
 
+@Entity
+@Table(name = "programacionmedica")
 public class ProgramacionMedica implements Serializable {
 
     private static final long serialVersionUID = 1L;
 
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @Column(name = "id_programacion")
     private long idProgramacion;
+
+    @Column(name = "id_asignacion", nullable = false)
     private long idAsignacion;
+
+    @Column(name = "id_horario")
     private Long idHorario;
+
+    @Column(name = "fecha", nullable = false)
     private LocalDate fecha;
+
+    @Column(name = "hora_inicio", nullable = false)
     private LocalTime horaInicio;
+
+    @Column(name = "hora_fin", nullable = false)
     private LocalTime horaFin;
+
+    @Column(name = "duracion_cita_minutos", nullable = false)
     private int duracionCitaMinutos;
 
     // Campos descriptivos (joins)
+    @Transient
     private long idMedico;
+
+    @Transient
     private String nombreMedico;
+
+    @Transient
     private long idSucursal;
+
+    @Transient
     private String nombreSucursal;
+
+    @Transient
     private long idEspecialidad;
+
+    @Transient
     private String nombreEspecialidad;
+
+    @Transient
     private int totalCitasActivas;
 
     public long getIdProgramacion() {

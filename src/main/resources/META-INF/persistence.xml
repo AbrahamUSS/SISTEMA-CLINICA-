@@ -11,8 +11,22 @@
         <provider>org.hibernate.jpa.HibernatePersistenceProvider</provider>
 
         <!-- Entidades que administra esta unidad de persistencia -->
+        <class>com.sandovalpurisaca.sistemaclinica.modelo.TipoUsuario</class>
+        <class>com.sandovalpurisaca.sistemaclinica.modelo.Persona</class>
+        <class>com.sandovalpurisaca.sistemaclinica.modelo.Usuario</class>
+        <class>com.sandovalpurisaca.sistemaclinica.modelo.TokenSesion</class>
+        <class>com.sandovalpurisaca.sistemaclinica.modelo.Clinica</class>
+        <class>com.sandovalpurisaca.sistemaclinica.modelo.Sucursal</class>
+        <class>com.sandovalpurisaca.sistemaclinica.modelo.Especialidad</class>
+        <class>com.sandovalpurisaca.sistemaclinica.modelo.SucursalEspecialidad</class>
         <!-- Medico se mapea (solo lectura) a la vista vista_medicos. -->
         <class>com.sandovalpurisaca.sistemaclinica.modelo.Medico</class>
+        <class>com.sandovalpurisaca.sistemaclinica.modelo.MedicoAsignacion</class>
+        <class>com.sandovalpurisaca.sistemaclinica.modelo.HorarioMedico</class>
+        <class>com.sandovalpurisaca.sistemaclinica.modelo.ProgramacionMedica</class>
+        <class>com.sandovalpurisaca.sistemaclinica.modelo.BloqueoHorario</class>
+        <class>com.sandovalpurisaca.sistemaclinica.modelo.Paciente</class>
+        <class>com.sandovalpurisaca.sistemaclinica.modelo.CitaMedica</class>
         <exclude-unlisted-classes>true</exclude-unlisted-classes>
 
         <properties>

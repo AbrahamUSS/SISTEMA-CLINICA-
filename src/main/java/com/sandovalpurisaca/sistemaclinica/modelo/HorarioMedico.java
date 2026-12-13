@@ -1,24 +1,54 @@
 package com.sandovalpurisaca.sistemaclinica.modelo;
 
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.Table;
+import jakarta.persistence.Transient;
+
 import java.io.Serializable;
 import java.time.LocalDate;
 import java.time.LocalTime;
 
+@Entity
+@Table(name = "horariomedico")
 public class HorarioMedico implements Serializable {
 
     private static final long serialVersionUID = 1L;
 
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @Column(name = "id_horario")
     private long idHorario;
+
+    @Column(name = "id_asignacion", nullable = false)
     private long idAsignacion;
+
+    @Column(name = "dia_semana", nullable = false)
     private int diaSemana; // 1=Lunes .. 7=Domingo
+
+    @Column(name = "hora_inicio", nullable = false)
     private LocalTime horaInicio;
+
+    @Column(name = "hora_fin", nullable = false)
     private LocalTime horaFin;
+
+    @Column(name = "vigente_desde", nullable = false)
     private LocalDate vigenteDesde;
+
+    @Column(name = "vigente_hasta")
     private LocalDate vigenteHasta;
 
     // Campos descriptivos (joins)
+    @Transient
     private String nombreMedico;
+
+    @Transient
     private String nombreSucursal;
+
+    @Transient
     private String nombreEspecialidad;
 
     public String getNombreDia() {

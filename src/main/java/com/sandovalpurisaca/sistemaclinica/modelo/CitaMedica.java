@@ -1,10 +1,20 @@
 package com.sandovalpurisaca.sistemaclinica.modelo;
 
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.Table;
+import jakarta.persistence.Transient;
+
 import java.io.Serializable;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
 
+@Entity
+@Table(name = "citamedica")
 public class CitaMedica implements Serializable {
 
     private static final long serialVersionUID = 1L;
@@ -13,21 +23,49 @@ public class CitaMedica implements Serializable {
     public static final String ESTADO_CONFIRMADA = "CONFIRMADA";
     public static final String ESTADO_CANCELADA = "CANCELADA";
 
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @Column(name = "id_cita")
     private long idCita;
+
+    @Column(name = "id_paciente", nullable = false)
     private long idPaciente;
+
+    @Column(name = "id_programacion", nullable = false)
     private long idProgramacion;
+
+    @Column(name = "hora_inicio", nullable = false)
     private LocalTime horaInicio;
+
+    @Column(name = "hora_fin", nullable = false)
     private LocalTime horaFin;
+
+    @Column(name = "estado", nullable = false, length = 20)
     private String estado;
+
+    @Column(name = "motivo_cita", length = 250)
     private String motivoCita;
+
+    @Column(name = "fecha_registro", nullable = false)
     private LocalDateTime fechaRegistro;
 
     // Campos descriptivos (joins)
+    @Transient
     private String nombrePaciente;
+
+    @Transient
     private String documentoPaciente;
+
+    @Transient
     private LocalDate fecha;
+
+    @Transient
     private String nombreMedico;
+
+    @Transient
     private String nombreEspecialidad;
+
+    @Transient
     private String nombreSucursal;
 
     public long getIdCita() {

@@ -1,15 +1,36 @@
 package com.sandovalpurisaca.sistemaclinica.modelo;
 
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.Table;
+import jakarta.persistence.Transient;
+
 import java.io.Serializable;
 
+@Entity
+@Table(name = "sucursalespecialidad")
 public class SucursalEspecialidad implements Serializable {
 
     private static final long serialVersionUID = 1L;
 
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @Column(name = "id_sucursal_especialidad")
     private long idSucursalEspecialidad;
+
+    @Column(name = "id_sucursal", nullable = false)
     private long idSucursal;
+
+    @Column(name = "id_especialidad", nullable = false)
     private long idEspecialidad;
+
+    @Transient
     private String nombreSucursal;
+
+    @Transient
     private String nombreEspecialidad;
 
     public long getIdSucursalEspecialidad() {

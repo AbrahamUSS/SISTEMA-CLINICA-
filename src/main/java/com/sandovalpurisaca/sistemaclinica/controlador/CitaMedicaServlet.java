@@ -72,20 +72,22 @@ public class CitaMedicaServlet extends HttpServlet {
         String estado = ServletUtil.texto(req, "estado");
 
         try {
-            if (TipoUsuario.MEDICO.equals(u.getRol())) {
+            if (u.isMedico()) {
                 idMedico = citaDAO.obtenerIdMedicoPorUsuario(u.getId());
-                if (idMedico == null) {
-                    req.setAttribute("error", "Tu usuario médico no está vinculado a un registro de médico.");
-                }
-            } else if (TipoUsuario.PACIENTE.equals(u.getRol())) {
+            } else if (u.isPaciente()) {
                 idPaciente = citaDAO.obtenerIdPacientePorUsuario(u.getId());
-                if (idPaciente == null) {
-                    req.setAttribute("error", "Tu usuario no está vinculado a un registro de paciente.");
-                }
             }
-            req.setAttribute("citas", citaDAO.listar(desde, hasta, idSucursal, idMedico, idPaciente, estado));
+            if (u.isMedico() && idMedico == null) {
+                req.setAttribute("error", "Tu usuario médico no está vinculado a un registro de médico.");
+            } else if (u.isPaciente() && idPaciente == null) {
+                req.setAttribute("error", "Tu usuario no está vinculado a un registro de paciente.");
+            } else {
+                req.setAttribute("citas", citaDAO.listar(desde, hasta, idSucursal, idMedico, idPaciente, estado));
+            }
             req.setAttribute("sucursales", sucursalDAO.listar());
-            req.setAttribute("medicos", medicoDAO.listar());
+            if (!u.isMedico()) {
+                req.setAttribute("medicos", medicoDAO.listar());
+            }
             req.setAttribute("desde", desde);
             req.setAttribute("hasta", hasta);
             req.setAttribute("filtroSucursal", idSucursal);
@@ -172,19 +174,32 @@ public class CitaMedicaServlet extends HttpServlet {
             return;
         }
         try {
-            if (TipoUsuario.PACIENTE.equals(u.getRol())) {
+            Long idMedico = null;
+            Long idPaciente = null;
+            if (u.isMedico()) {
+                idMedico = citaDAO.obtenerIdMedicoPorUsuario(u.getId());
+                if (idMedico == null) {
+                    ServletUtil.guardarMensajeFlash(req, "error", "Tu usuario médico no está vinculado a un registro de médico.");
+                    return;
+                }
+            } else if (u.isPaciente()) {
                 if (!CitaMedica.ESTADO_CANCELADA.equals(nuevoEstado)) {
                     ServletUtil.guardarMensajeFlash(req, "error", "No tienes permiso para confirmar citas.");
                     return;
                 }
-                CitaMedica cita = citaDAO.obtenerPorId(idCita);
-                Long idPacPropio = citaDAO.obtenerIdPacientePorUsuario(u.getId());
-                if (cita == null || idPacPropio == null || cita.getIdPaciente() != idPacPropio) {
+                idPaciente = citaDAO.obtenerIdPacientePorUsuario(u.getId());
+                if (idPaciente == null) {
                     ServletUtil.guardarMensajeFlash(req, "error", "Solo puedes cancelar tus propias citas.");
                     return;
                 }
             }
-            citaDAO.cambiarEstado(idCita, nuevoEstado);
+            if (!citaDAO.cambiarEstado(idCita, nuevoEstado, idMedico, idPaciente)) {
+                String regla = CitaMedica.ESTADO_CONFIRMADA.equals(nuevoEstado)
+                        ? "Solo puedes confirmar citas PROGRAMADAS a las que tienes acceso."
+                        : "Solo puedes cancelar citas vigentes a las que tienes acceso.";
+                ServletUtil.guardarMensajeFlash(req, "error", regla);
+                return;
+            }
             ServletUtil.guardarMensajeFlash(req, "mensaje", "Cita actualizada a estado " + nuevoEstado + ".");
         } catch (SQLException e) {
             ServletUtil.guardarMensajeFlash(req, "error", "No se pudo actualizar la cita: " + e.getMessage());

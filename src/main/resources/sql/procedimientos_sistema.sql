@@ -747,7 +747,15 @@ CREATE PROCEDURE sp_cambiar_estado_cita(
     IN p_estado VARCHAR(20)
 )
 BEGIN
-    UPDATE CitaMedica SET estado = p_estado WHERE id_cita = p_id_cita;
+    UPDATE CitaMedica
+    SET estado = p_estado
+    WHERE id_cita = p_id_cita
+      AND ((p_estado = 'CONFIRMADA' AND estado = 'PROGRAMADA')
+        OR (p_estado = 'CANCELADA' AND estado <> 'CANCELADA'));
+
+    IF ROW_COUNT() = 0 THEN
+        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'La cita no existe o el cambio de estado no está permitido.';
+    END IF;
 END $$
 
 -- -----------------------------------------------------

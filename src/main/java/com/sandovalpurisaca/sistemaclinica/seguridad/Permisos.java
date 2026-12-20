@@ -4,11 +4,6 @@ import com.sandovalpurisaca.sistemaclinica.modelo.TipoUsuario;
 
 /**
  * Qué puede hacer cada rol. El rol se lee del claim "rol" del JWT.
- *
- * Adaptado a sistema clínica:
- * - ADMINISTRADOR: acceso total.
- * - MEDICO/RECEPCIONISTA: puede ver médicos, no crear/editar/eliminar.
- * - Otros: solo inicio y perfil.
  */
 public final class Permisos {
 
@@ -32,7 +27,14 @@ public final class Permisos {
     }
 
     private static boolean permitidoRecepcion(String metodo, String ruta, String accion) {
-        if (ruta.equals("/pacientes") || ruta.equals("/citas")) {
+        if (ruta.equals("/pacientes")) {
+            if ("POST".equalsIgnoreCase(metodo)) {
+                return "guardar".equals(accion);
+            }
+            return esLectura(metodo)
+                    && (esListado(accion) || "nuevo".equals(accion) || "editar".equals(accion));
+        }
+        if (ruta.equals("/citas")) {
             return true;
         }
         return permitidoSoloLecturaCatalogos(metodo, ruta, accion);
@@ -43,12 +45,20 @@ public final class Permisos {
             if ("POST".equalsIgnoreCase(metodo)) {
                 return "confirmar".equals(accion) || "cancelar".equals(accion);
             }
-            return accion == null || accion.isEmpty() || "listar".equals(accion);
+            return esLectura(metodo) && esListado(accion);
         }
         if (ruta.equals("/pacientes")) {
-            return !"POST".equalsIgnoreCase(metodo) && (accion == null || accion.isEmpty() || "listar".equals(accion));
+            return esLectura(metodo) && esListado(accion);
         }
-        return permitidoSoloLecturaCatalogos(metodo, ruta, accion);
+        return permitidoInicioYApi(metodo, ruta);
+    }
+
+    private static boolean esLectura(String metodo) {
+        return "GET".equalsIgnoreCase(metodo) || "HEAD".equalsIgnoreCase(metodo);
+    }
+
+    private static boolean esListado(String accion) {
+        return accion == null || accion.isEmpty() || "listar".equals(accion);
     }
 
     private static boolean permitidoPaciente(String metodo, String ruta, String accion) {
@@ -58,10 +68,7 @@ public final class Permisos {
             }
             return accion == null || accion.isEmpty() || "listar".equals(accion) || "nueva".equals(accion);
         }
-        if (ruta.startsWith("/api/")) {
-            return "GET".equalsIgnoreCase(metodo) || ruta.equals("/api/logout");
-        }
-        return ruta.equals("/") || ruta.equals("/index.jsp") || ruta.startsWith("/assets/");
+        return permitidoInicioYApi(metodo, ruta);
     }
 
     private static boolean permitidoSoloLecturaCatalogos(String metodo, String ruta, String accion) {
@@ -74,8 +81,12 @@ public final class Permisos {
             if ("POST".equalsIgnoreCase(metodo)) {
                 return false;
             }
-            return accion == null || accion.isEmpty() || "listar".equals(accion) || "especialidades".equals(accion);
+            return esListado(accion) || "especialidades".equals(accion);
         }
+        return permitidoInicioYApi(metodo, ruta);
+    }
+
+    private static boolean permitidoInicioYApi(String metodo, String ruta) {
         if (ruta.startsWith("/api/")) {
             return "GET".equalsIgnoreCase(metodo) || ruta.equals("/api/logout");
         }

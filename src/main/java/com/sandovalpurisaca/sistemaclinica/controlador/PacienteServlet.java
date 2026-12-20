@@ -1,7 +1,9 @@
 package com.sandovalpurisaca.sistemaclinica.controlador;
 
+import com.sandovalpurisaca.sistemaclinica.dao.CitaMedicaDAO;
 import com.sandovalpurisaca.sistemaclinica.dao.PacienteDAO;
 import com.sandovalpurisaca.sistemaclinica.modelo.Paciente;
+import com.sandovalpurisaca.sistemaclinica.seguridad.UsuarioSesion;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.annotation.WebServlet;
 import jakarta.servlet.http.HttpServlet;
@@ -20,6 +22,7 @@ public class PacienteServlet extends HttpServlet {
     private static final String VISTA_LISTAR = "/WEB-INF/views/paciente/listar.jsp";
     private static final String VISTA_FORMULARIO = "/WEB-INF/views/paciente/formulario.jsp";
     private final PacienteDAO dao = new PacienteDAO();
+    private final CitaMedicaDAO citaDAO = new CitaMedicaDAO();
 
     @Override
     protected void doGet(HttpServletRequest req, HttpServletResponse res) throws ServletException, IOException {
@@ -47,9 +50,19 @@ public class PacienteServlet extends HttpServlet {
     private void listar(HttpServletRequest req, HttpServletResponse res) throws ServletException, IOException {
         ServletUtil.moverMensajeFlash(req);
         String q = ServletUtil.texto(req, "q");
+        req.setAttribute("q", q);
+        UsuarioSesion usuario = (UsuarioSesion) req.getAttribute("usuarioActual");
         try {
-            req.setAttribute("pacientes", dao.listar(q));
-            req.setAttribute("q", q);
+            if (usuario.isMedico()) {
+                Long idMedico = citaDAO.obtenerIdMedicoPorUsuario(usuario.getId());
+                if (idMedico == null) {
+                    req.setAttribute("error", "Tu usuario médico no está vinculado a un registro de médico.");
+                } else {
+                    req.setAttribute("pacientes", dao.listarPorMedico(q, idMedico));
+                }
+            } else {
+                req.setAttribute("pacientes", dao.listar(q));
+            }
         } catch (SQLException e) {
             req.setAttribute("error", "No se pudo cargar los pacientes: " + e.getMessage());
         }

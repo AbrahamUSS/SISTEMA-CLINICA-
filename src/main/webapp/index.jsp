@@ -1,11 +1,13 @@
 <%@ page contentType="text/html;charset=UTF-8" pageEncoding="UTF-8" session="false" %>
-<%@ page import="com.sandovalpurisaca.sistemaclinica.dao.CitaMedicaDAO, java.util.Map" %>
+<%@ page import="com.sandovalpurisaca.sistemaclinica.dao.CitaMedicaDAO, com.sandovalpurisaca.sistemaclinica.seguridad.UsuarioSesion" %>
 <%@ taglib prefix="c" uri="jakarta.tags.core" %>
 <%
-    try {
-        Map<String, Integer> resumen = new CitaMedicaDAO().resumenDashboard();
-        request.setAttribute("resumen", resumen);
-    } catch (Exception ignored) {
+    UsuarioSesion usuario = (UsuarioSesion) request.getAttribute("usuarioActual");
+    if (usuario != null && (usuario.isAdmin() || usuario.isRecepcionista())) {
+        try {
+            request.setAttribute("resumen", new CitaMedicaDAO().resumenDashboard());
+        } catch (java.sql.SQLException ignored) {
+        }
     }
 %>
 <c:set var="ctx" value="${pageContext.request.contextPath}" />
@@ -35,7 +37,7 @@
             </div>
         </div>
 
-        <c:if test="${not empty resumen and not u.paciente}">
+        <c:if test="${not empty resumen}">
             <div class="tarjetas-dashboard">
                 <div class="tarjeta-metrica">
                     <span class="metrica-valor">${resumen.citasHoy}</span>
@@ -74,6 +76,8 @@
                 </c:if>
                 <c:if test="${u.admin or u.recepcionista or u.medico}">
                     <a class="btn btn-secundario" href="${ctx}/pacientes">Pacientes</a>
+                </c:if>
+                <c:if test="${u.admin or u.recepcionista}">
                     <a class="btn btn-secundario" href="${ctx}/programaciones">Programación médica</a>
                     <a class="btn btn-secundario" href="${ctx}/medicos">Médicos</a>
                 </c:if>

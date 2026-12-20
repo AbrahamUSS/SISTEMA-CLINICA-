@@ -19,7 +19,7 @@
             <a href="${ctx}/pacientes">Pacientes</a>
         </c:if>
 
-        <c:if test="${u.admin or u.recepcionista or u.medico}">
+        <c:if test="${u.admin or u.recepcionista}">
             <p class="menu-titulo">Planificación</p>
             <a href="${ctx}/programaciones">Programación médica</a>
             <a href="${ctx}/horarios">Horarios semanales</a>

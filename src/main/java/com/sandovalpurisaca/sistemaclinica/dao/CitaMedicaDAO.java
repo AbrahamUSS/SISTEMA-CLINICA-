@@ -206,13 +206,34 @@ public class CitaMedicaDAO {
         }
     }
 
-    public void cambiarEstado(long idCita, String estado) throws SQLException {
-        String sql = "UPDATE CitaMedica SET estado = ? WHERE id_cita = ?";
+    public boolean cambiarEstado(long idCita, String estado, Long idMedico, Long idPaciente) throws SQLException {
+        String condicionEstado = switch (estado) {
+            case CitaMedica.ESTADO_CONFIRMADA -> "cm.estado = 'PROGRAMADA'";
+            case CitaMedica.ESTADO_CANCELADA -> "cm.estado <> 'CANCELADA'";
+            default -> throw new IllegalArgumentException("Estado de destino no admitido: " + estado);
+        };
+        StringBuilder sql = new StringBuilder("UPDATE CitaMedica cm SET estado = ? WHERE cm.id_cita = ? AND ")
+                .append(condicionEstado);
+        if (idMedico != null) {
+            sql.append(" AND EXISTS (SELECT 1 FROM ProgramacionMedica pm "
+                    + "INNER JOIN MedicoAsignacion ma ON ma.id_asignacion = pm.id_asignacion "
+                    + "WHERE pm.id_programacion = cm.id_programacion AND ma.id_medico = ?)");
+        }
+        if (idPaciente != null) {
+            sql.append(" AND cm.id_paciente = ?");
+        }
         try (Connection con = Conexion.getConexion();
-             PreparedStatement ps = con.prepareStatement(sql)) {
+             PreparedStatement ps = con.prepareStatement(sql.toString())) {
             ps.setString(1, estado);
             ps.setLong(2, idCita);
-            ps.executeUpdate();
+            int parametro = 3;
+            if (idMedico != null) {
+                ps.setLong(parametro++, idMedico);
+            }
+            if (idPaciente != null) {
+                ps.setLong(parametro, idPaciente);
+            }
+            return ps.executeUpdate() == 1;
         }
     }
 

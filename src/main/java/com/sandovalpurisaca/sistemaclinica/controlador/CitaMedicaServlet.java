@@ -8,7 +8,8 @@ import com.sandovalpurisaca.sistemaclinica.dao.ProgramacionMedicaDAO;
 import com.sandovalpurisaca.sistemaclinica.dao.SucursalDAO;
 import com.sandovalpurisaca.sistemaclinica.dao.impl.MedicoDAOImpl;
 import com.sandovalpurisaca.sistemaclinica.modelo.CitaMedica;
-import com.sandovalpurisaca.sistemaclinica.modelo.TipoUsuario;
+import com.sandovalpurisaca.sistemaclinica.modelo.ProgramacionMedica;
+import com.sandovalpurisaca.sistemaclinica.seguridad.Permisos;
 import com.sandovalpurisaca.sistemaclinica.seguridad.UsuarioSesion;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.annotation.WebServlet;
@@ -24,9 +25,7 @@ import java.time.LocalTime;
 @WebServlet("/citas")
 public class CitaMedicaServlet extends HttpServlet {
 
-    private static final String VISTA_LISTAR = "/WEB-INF/views/cita/listar.jsp";
-    private static final String VISTA_RESERVAR = "/WEB-INF/views/cita/reservar.jsp";
-
+    private static final String VISTAS = "/WEB-INF/views/cita/";
     private final CitaMedicaDAO citaDAO = new CitaMedicaDAO();
     private final ProgramacionMedicaDAO progDAO = new ProgramacionMedicaDAO();
     private final PacienteDAO pacienteDAO = new PacienteDAO();
@@ -36,78 +35,121 @@ public class CitaMedicaServlet extends HttpServlet {
 
     @Override
     protected void doGet(HttpServletRequest req, HttpServletResponse res) throws ServletException, IOException {
-        String accion = ServletUtil.texto(req, "accion");
-        if ("nueva".equals(accion)) {
-            mostrarReserva(req, res);
-            return;
+        ServletUtil.moverMensajeFlash(req);
+        switch (ServletUtil.texto(req, "accion")) {
+            case "nueva" -> mostrarReserva(req, res, false);
+            case "reprogramar" -> mostrarReserva(req, res, true);
+            case "detalle" -> mostrarDetalle(req, res);
+            default -> listar(req, res);
         }
-        listar(req, res);
     }
 
     @Override
     protected void doPost(HttpServletRequest req, HttpServletResponse res) throws IOException {
         req.setCharacterEncoding("UTF-8");
         String accion = ServletUtil.texto(req, "accion");
-        switch (accion) {
-            case "reservar" -> {
-                reservar(req, res);
-                return;
-            }
+        UsuarioSesion usuario = usuario(req);
+        if (usuario == null || !Permisos.permitido(usuario.getRol(), req.getMethod(), "/citas", accion)) {
+            res.sendError(HttpServletResponse.SC_FORBIDDEN);
+            return;
+        }
+        String destino = switch (accion) {
+            case "reservar" -> guardarReserva(req, false);
+            case "reprogramar" -> guardarReserva(req, true);
             case "confirmar" -> cambiarEstado(req, CitaMedica.ESTADO_CONFIRMADA);
             case "cancelar" -> cambiarEstado(req, CitaMedica.ESTADO_CANCELADA);
-        }
-        res.sendRedirect(req.getContextPath() + "/citas");
+            case "llegada" -> cambiarEstado(req, CitaMedica.ESTADO_EN_ESPERA);
+            case "atender" -> cambiarEstado(req, CitaMedica.ESTADO_ATENDIDA);
+            case "inasistencia" -> cambiarEstado(req, CitaMedica.ESTADO_NO_ASISTIO);
+            default -> "/citas";
+        };
+        res.sendRedirect(req.getContextPath() + destino);
     }
 
     private void listar(HttpServletRequest req, HttpServletResponse res) throws ServletException, IOException {
-        ServletUtil.moverMensajeFlash(req);
-        UsuarioSesion u = (UsuarioSesion) req.getAttribute("usuarioActual");
-        String desdeStr = ServletUtil.texto(req, "desde");
-        String hastaStr = ServletUtil.texto(req, "hasta");
-        LocalDate desde = desdeStr.isEmpty() ? LocalDate.now().minusDays(7) : LocalDate.parse(desdeStr);
-        LocalDate hasta = hastaStr.isEmpty() ? LocalDate.now().plusDays(30) : LocalDate.parse(hastaStr);
+        UsuarioSesion u = usuario(req);
+        LocalDate hoy = LocalDate.now();
+        LocalDate desde = ServletUtil.fecha(req, "desde", u.isPaciente() ? hoy.minusDays(30) : hoy);
+        LocalDate hasta = ServletUtil.fecha(req, "hasta", u.isPaciente() ? hoy.plusDays(60) : u.isMedico() ? desde.plusDays(6) : desde);
         Long idSucursal = ServletUtil.enteroLargo(req, "idSucursal");
         Long idMedico = ServletUtil.enteroLargo(req, "idMedico");
-        Long idPaciente = null;
         String estado = ServletUtil.texto(req, "estado");
+        String q = u.isAdmin() || u.isRecepcionista() ? ServletUtil.texto(req, "q") : "";
+        req.setAttribute("desde", desde);
+        req.setAttribute("hasta", hasta);
+        req.setAttribute("hoy", hoy);
+        req.setAttribute("filtroSucursal", idSucursal);
+        req.setAttribute("filtroMedico", idMedico);
+        req.setAttribute("filtroEstado", estado);
+        req.setAttribute("q", q);
 
         try {
+            Long idPaciente = u.isPaciente() ? citaDAO.obtenerIdPacientePorUsuario(u.getId()) : null;
             if (u.isMedico()) {
                 idMedico = citaDAO.obtenerIdMedicoPorUsuario(u.getId());
-            } else if (u.isPaciente()) {
-                idPaciente = citaDAO.obtenerIdPacientePorUsuario(u.getId());
             }
-            if (u.isMedico() && idMedico == null) {
-                req.setAttribute("error", "Tu usuario médico no está vinculado a un registro de médico.");
-            } else if (u.isPaciente() && idPaciente == null) {
-                req.setAttribute("error", "Tu usuario no está vinculado a un registro de paciente.");
+            if (u.isMedico() && idMedico == null || u.isPaciente() && idPaciente == null) {
+                req.setAttribute("error", "Tu cuenta todavía no tiene un perfil asociado.");
+            } else if (hasta.isBefore(desde)) {
+                req.setAttribute("error", "La fecha final debe ser igual o posterior a la fecha inicial.");
             } else {
-                req.setAttribute("citas", citaDAO.listar(desde, hasta, idSucursal, idMedico, idPaciente, estado));
+                var citas = citaDAO.listar(desde, hasta, idSucursal, idMedico, idPaciente, estado, q);
+                req.setAttribute("citas", citas);
+                if (u.isMedico()) {
+                    req.setAttribute("seleccion", citas.stream()
+                            .filter(c -> CitaMedica.ESTADO_EN_ESPERA.equals(c.getEstado())).findFirst()
+                            .orElse(citas.isEmpty() ? null : citas.get(0)));
+                }
             }
             req.setAttribute("sucursales", sucursalDAO.listar());
-            if (!u.isMedico()) {
+            if (u.isAdmin() || u.isRecepcionista()) {
                 req.setAttribute("medicos", medicoDAO.listar());
             }
-            req.setAttribute("desde", desde);
-            req.setAttribute("hasta", hasta);
-            req.setAttribute("filtroSucursal", idSucursal);
-            req.setAttribute("filtroMedico", idMedico);
-            req.setAttribute("filtroEstado", estado);
         } catch (SQLException e) {
-            req.setAttribute("error", "No se pudo cargar las citas médicas: " + e.getMessage());
+            getServletContext().log("Error al listar citas", e);
+            req.setAttribute("error", "No se pudo cargar la agenda.");
         }
-        req.getRequestDispatcher(VISTA_LISTAR).forward(req, res);
+        req.getRequestDispatcher(VISTAS + "listar.jsp").forward(req, res);
     }
 
-    private void mostrarReserva(HttpServletRequest req, HttpServletResponse res) throws ServletException, IOException {
-        ServletUtil.moverMensajeFlash(req);
-        UsuarioSesion u = (UsuarioSesion) req.getAttribute("usuarioActual");
+    private void mostrarDetalle(HttpServletRequest req, HttpServletResponse res) throws ServletException, IOException {
+        try {
+            CitaMedica cita = citaVisible(usuario(req), ServletUtil.enteroLargo(req, "id"));
+            if (cita == null) {
+                res.sendError(HttpServletResponse.SC_NOT_FOUND);
+                return;
+            }
+            req.setAttribute("cita", cita);
+            req.setAttribute("historial", citaDAO.historial(cita.getIdCita()));
+            req.setAttribute("hoy", LocalDate.now());
+            req.getRequestDispatcher(VISTAS + "detalle.jsp").forward(req, res);
+        } catch (SQLException e) {
+            throw new ServletException("No se pudo consultar la cita.", e);
+        }
+    }
+
+    private void mostrarReserva(HttpServletRequest req, HttpServletResponse res, boolean reprogramar)
+            throws ServletException, IOException {
+        UsuarioSesion u = usuario(req);
         Long idSucursal = ServletUtil.enteroLargo(req, "idSucursal");
         Long idEspecialidad = ServletUtil.enteroLargo(req, "idEspecialidad");
         Long idMedico = ServletUtil.enteroLargo(req, "idMedico");
         Long idProgramacion = ServletUtil.enteroLargo(req, "idProgramacion");
-
+        String horario = ServletUtil.texto(req, "slot");
         try {
+            if (reprogramar) {
+                CitaMedica cita = citaVisible(u, ServletUtil.enteroLargo(req, "id"));
+                if (cita == null) {
+                    res.sendError(HttpServletResponse.SC_NOT_FOUND);
+                    return;
+                }
+                if (!cita.isPendiente()) {
+                    ServletUtil.guardarMensajeFlash(req, "error", "Solo se pueden reprogramar citas pendientes.");
+                    res.sendRedirect(req.getContextPath() + rutaDetalle(cita.getIdCita()));
+                    return;
+                }
+                req.setAttribute("citaOriginal", cita);
+            }
             LocalDate hoy = LocalDate.now();
             req.setAttribute("programaciones", progDAO.listar(hoy, hoy.plusDays(60), idSucursal, idEspecialidad, idMedico));
             req.setAttribute("sucursales", sucursalDAO.listar());
@@ -117,92 +159,116 @@ public class CitaMedicaServlet extends HttpServlet {
             req.setAttribute("filtroEspecialidad", idEspecialidad);
             req.setAttribute("filtroMedico", idMedico);
 
-            if (TipoUsuario.PACIENTE.equals(u.getRol())) {
-                req.setAttribute("idPacientePropio", citaDAO.obtenerIdPacientePorUsuario(u.getId()));
-            } else {
+            if (!reprogramar && !u.isPaciente()) {
                 req.setAttribute("pacientes", pacienteDAO.listar(null));
             }
+            if (u.isPaciente() && citaDAO.obtenerIdPacientePorUsuario(u.getId()) == null) {
+                req.setAttribute("error", "Tu cuenta todavía no tiene un perfil de paciente asociado.");
+                req.setAttribute("sinPerfil", true);
+            }
 
-            if (idProgramacion != null && idProgramacion > 0) {
-                req.setAttribute("progSeleccionada", progDAO.obtenerPorId(idProgramacion));
-                req.setAttribute("slots", citaDAO.calcularSlots(idProgramacion));
+            if (idProgramacion != null) {
+                ProgramacionMedica turno = progDAO.obtenerPorId(idProgramacion);
+                if (turno != null && !turno.getFecha().isBefore(hoy)) {
+                    var slots = citaDAO.calcularSlots(idProgramacion);
+                    req.setAttribute("progSeleccionada", turno);
+                    req.setAttribute("slots", slots);
+                    req.setAttribute("hayDisponibles", slots.stream().anyMatch(s -> s.isDisponible()));
+                    if (!horario.isBlank()) {
+                        var elegido = slots.stream().filter(s -> s.isDisponible()
+                                && (s.getHoraInicio() + "|" + s.getHoraFin()).equals(horario)).findFirst();
+                        if (elegido.isPresent()) {
+                            req.setAttribute("slotElegido", elegido.get());
+                            req.setAttribute("valorSlot", horario);
+                        } else {
+                            req.setAttribute("error", "Ese horario ya no está disponible. Elige otro.");
+                        }
+                    }
+                }
             }
         } catch (SQLException e) {
-            req.setAttribute("error", "No se pudo cargar la disponibilidad: " + e.getMessage());
+            getServletContext().log("Error al consultar disponibilidad", e);
+            req.setAttribute("error", "No se pudo cargar la disponibilidad.");
         }
-        req.getRequestDispatcher(VISTA_RESERVAR).forward(req, res);
+        req.getRequestDispatcher(VISTAS + "reservar.jsp").forward(req, res);
     }
 
-    private void reservar(HttpServletRequest req, HttpServletResponse res) throws IOException {
-        UsuarioSesion u = (UsuarioSesion) req.getAttribute("usuarioActual");
+    private String guardarReserva(HttpServletRequest req, boolean reprogramar) {
+        UsuarioSesion u = usuario(req);
+        Long idCita = reprogramar ? ServletUtil.enteroLargo(req, "id") : null;
         Long idProgramacion = ServletUtil.enteroLargo(req, "idProgramacion");
-        String slotStr = ServletUtil.texto(req, "slot"); // "HH:mm|HH:mm"
-        String motivo = ServletUtil.texto(req, "motivoCita");
-
+        String regreso = reprogramar ? "/citas?accion=reprogramar&id=" + idCita : "/citas?accion=nueva";
+        if (idProgramacion != null) {
+            regreso += "&idProgramacion=" + idProgramacion;
+        }
         try {
-            Long idPaciente;
-            if (TipoUsuario.PACIENTE.equals(u.getRol())) {
-                idPaciente = citaDAO.obtenerIdPacientePorUsuario(u.getId());
+            Long idPaciente = reprogramar ? null : (u.isPaciente()
+                    ? citaDAO.obtenerIdPacientePorUsuario(u.getId()) : ServletUtil.enteroLargo(req, "idPaciente"));
+            String[] horario = ServletUtil.texto(req, "slot").split("\\|", -1);
+            String motivo = ServletUtil.texto(req, "motivoCita");
+            if (idProgramacion == null || idProgramacion <= 0 || horario.length != 2 || motivo.length() > 250
+                    || reprogramar && (idCita == null || idCita <= 0)
+                    || !reprogramar && (idPaciente == null || idPaciente <= 0)) {
+                throw new IllegalArgumentException();
+            }
+            long guardada = citaDAO.agendar(idCita, idPaciente, idProgramacion, LocalTime.parse(horario[0]),
+                    LocalTime.parse(horario[1]), motivo, u.getId());
+            ServletUtil.guardarMensajeFlash(req, "mensaje", reprogramar
+                    ? "Cita reprogramada. El nuevo horario queda pendiente de confirmación."
+                    : "Cita reservada. Consulta su confirmación en el detalle.");
+            return rutaDetalle(guardada);
+        } catch (IllegalArgumentException | java.time.DateTimeException e) {
+            ServletUtil.guardarMensajeFlash(req, "error", "Selecciona un paciente y un horario disponible. El motivo admite hasta 250 caracteres.");
+        } catch (SQLException e) {
+            getServletContext().log("Error al guardar una cita", e);
+            ServletUtil.guardarMensajeFlash(req, "error", e.getSQLState() == null ? e.getMessage()
+                    : "No se pudo guardar la cita. Revisa la disponibilidad y vuelve a intentarlo.");
+        }
+        return regreso;
+    }
+
+    private String cambiarEstado(HttpServletRequest req, String estado) {
+        UsuarioSesion u = usuario(req);
+        Long id = ServletUtil.enteroLargo(req, "id");
+        try {
+            CitaMedica cita = citaVisible(u, id);
+            if (cita == null) {
+                ServletUtil.guardarMensajeFlash(req, "error", "No tienes acceso a esa cita.");
+                return "/citas";
+            }
+            Long idMedico = u.isMedico() ? citaDAO.obtenerIdMedicoPorUsuario(u.getId()) : null;
+            Long idPaciente = u.isPaciente() ? citaDAO.obtenerIdPacientePorUsuario(u.getId()) : null;
+            boolean sinPerfil = u.isMedico() && idMedico == null || u.isPaciente() && idPaciente == null;
+            if (sinPerfil || !citaDAO.cambiarEstado(id, estado, idMedico, idPaciente, u.getId())) {
+                ServletUtil.guardarMensajeFlash(req, "error", "El estado o el horario actual de la cita no permite esa acción.");
             } else {
-                idPaciente = ServletUtil.enteroLargo(req, "idPaciente");
+                ServletUtil.guardarMensajeFlash(req, "mensaje", "Estado actualizado: " + CitaMedica.etiquetaEstado(estado) + ".");
             }
-
-            if (idPaciente == null || idProgramacion == null || slotStr.isEmpty() || !slotStr.contains("|")) {
-                ServletUtil.guardarMensajeFlash(req, "error", "Debe seleccionar paciente, turno y horario disponible.");
-                res.sendRedirect(req.getContextPath() + "/citas?accion=nueva"
-                        + (idProgramacion != null ? "&idProgramacion=" + idProgramacion : ""));
-                return;
-            }
-
-            String[] partes = slotStr.split("\\|");
-            LocalTime inicio = LocalTime.parse(partes[0]);
-            LocalTime fin = LocalTime.parse(partes[1]);
-            citaDAO.reservar(idPaciente, idProgramacion, inicio, fin, motivo);
-            ServletUtil.guardarMensajeFlash(req, "mensaje", "Cita médica reservada correctamente.");
-            res.sendRedirect(req.getContextPath() + "/citas");
-        } catch (Exception e) {
-            ServletUtil.guardarMensajeFlash(req, "error", "No se pudo reservar la cita: " + e.getMessage());
-            res.sendRedirect(req.getContextPath() + "/citas?accion=nueva"
-                    + (idProgramacion != null ? "&idProgramacion=" + idProgramacion : ""));
+            return "agenda".equals(req.getParameter("origen")) ? "/citas" : rutaDetalle(id);
+        } catch (SQLException e) {
+            getServletContext().log("Error al actualizar una cita", e);
+            ServletUtil.guardarMensajeFlash(req, "error", "No se pudo actualizar la cita.");
+            return "/citas";
         }
     }
 
-    private void cambiarEstado(HttpServletRequest req, String nuevoEstado) {
-        UsuarioSesion u = (UsuarioSesion) req.getAttribute("usuarioActual");
-        Long idCita = ServletUtil.enteroLargo(req, "id");
+    private CitaMedica citaVisible(UsuarioSesion u, Long idCita) throws SQLException {
         if (idCita == null || idCita <= 0) {
-            return;
+            return null;
         }
-        try {
-            Long idMedico = null;
-            Long idPaciente = null;
-            if (u.isMedico()) {
-                idMedico = citaDAO.obtenerIdMedicoPorUsuario(u.getId());
-                if (idMedico == null) {
-                    ServletUtil.guardarMensajeFlash(req, "error", "Tu usuario médico no está vinculado a un registro de médico.");
-                    return;
-                }
-            } else if (u.isPaciente()) {
-                if (!CitaMedica.ESTADO_CANCELADA.equals(nuevoEstado)) {
-                    ServletUtil.guardarMensajeFlash(req, "error", "No tienes permiso para confirmar citas.");
-                    return;
-                }
-                idPaciente = citaDAO.obtenerIdPacientePorUsuario(u.getId());
-                if (idPaciente == null) {
-                    ServletUtil.guardarMensajeFlash(req, "error", "Solo puedes cancelar tus propias citas.");
-                    return;
-                }
-            }
-            if (!citaDAO.cambiarEstado(idCita, nuevoEstado, idMedico, idPaciente)) {
-                String regla = CitaMedica.ESTADO_CONFIRMADA.equals(nuevoEstado)
-                        ? "Solo puedes confirmar citas PROGRAMADAS a las que tienes acceso."
-                        : "Solo puedes cancelar citas vigentes a las que tienes acceso.";
-                ServletUtil.guardarMensajeFlash(req, "error", regla);
-                return;
-            }
-            ServletUtil.guardarMensajeFlash(req, "mensaje", "Cita actualizada a estado " + nuevoEstado + ".");
-        } catch (SQLException e) {
-            ServletUtil.guardarMensajeFlash(req, "error", "No se pudo actualizar la cita: " + e.getMessage());
+        Long medico = u.isMedico() ? citaDAO.obtenerIdMedicoPorUsuario(u.getId()) : null;
+        Long paciente = u.isPaciente() ? citaDAO.obtenerIdPacientePorUsuario(u.getId()) : null;
+        if (u.isMedico() && medico == null || u.isPaciente() && paciente == null) {
+            return null;
         }
+        return citaDAO.obtenerPorId(idCita, medico, paciente);
+    }
+
+    private UsuarioSesion usuario(HttpServletRequest req) {
+        return (UsuarioSesion) req.getAttribute("usuarioActual");
+    }
+
+    private String rutaDetalle(long idCita) {
+        return "/citas?accion=detalle&id=" + idCita;
     }
 }

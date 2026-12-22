@@ -26,7 +26,10 @@ public class SeguridadFiltro implements Filter {
 
         HttpServletRequest req = (HttpServletRequest) rq;
         HttpServletResponse res = (HttpServletResponse) rs;
-        String ruta = req.getRequestURI().substring(req.getContextPath().length());
+        String ruta = req.getServletPath();
+        if (req.getPathInfo() != null) {
+            ruta += req.getPathInfo();
+        }
         if (ruta.isEmpty()) ruta = "/";
 
         if (esPublica(ruta)) {

@@ -1,5 +1,6 @@
 package com.sandovalpurisaca.sistemaclinica.controlador;
 
+import com.sandovalpurisaca.sistemaclinica.dao.ConsultorioDAO;
 import com.sandovalpurisaca.sistemaclinica.dao.EspecialidadDAO;
 import com.sandovalpurisaca.sistemaclinica.dao.MedicoAsignacionDAO;
 import com.sandovalpurisaca.sistemaclinica.dao.MedicoDAO;
@@ -8,6 +9,7 @@ import com.sandovalpurisaca.sistemaclinica.dao.SucursalDAO;
 import com.sandovalpurisaca.sistemaclinica.dao.impl.MedicoDAOImpl;
 import com.sandovalpurisaca.sistemaclinica.modelo.BloqueoHorario;
 import com.sandovalpurisaca.sistemaclinica.modelo.ProgramacionMedica;
+import com.sandovalpurisaca.sistemaclinica.seguridad.UsuarioSesion;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.annotation.WebServlet;
 import jakarta.servlet.http.HttpServlet;
@@ -27,6 +29,7 @@ public class ProgramacionMedicaServlet extends HttpServlet {
     private static final String VISTA_BLOQUEOS = "/WEB-INF/views/programacion/bloqueos.jsp";
 
     private final ProgramacionMedicaDAO dao = new ProgramacionMedicaDAO();
+    private final ConsultorioDAO consultorioDAO = new ConsultorioDAO();
     private final MedicoAsignacionDAO asignacionDAO = new MedicoAsignacionDAO();
     private final SucursalDAO sucursalDAO = new SucursalDAO();
     private final EspecialidadDAO especialidadDAO = new EspecialidadDAO();
@@ -48,6 +51,8 @@ public class ProgramacionMedicaServlet extends HttpServlet {
         String accion = ServletUtil.texto(req, "accion");
         switch (accion) {
             case "guardar" -> guardarManual(req);
+            case "crearConsultorio" -> crearConsultorio(req);
+            case "asignarConsultorio" -> asignarConsultorio(req);
             case "generar" -> generarDesdeHorarios(req);
             case "eliminar" -> eliminar(req);
             case "agregarBloqueo" -> {
@@ -76,6 +81,10 @@ public class ProgramacionMedicaServlet extends HttpServlet {
             req.setAttribute("programaciones", dao.listar(desde, hasta, idSucursal, idEspecialidad, idMedico));
             req.setAttribute("asignaciones", asignacionDAO.listar(null, null));
             req.setAttribute("sucursales", sucursalDAO.listar());
+            UsuarioSesion usuario = (UsuarioSesion) req.getAttribute("usuarioActual");
+            if (usuario.isAdmin()) {
+                req.setAttribute("consultorios", consultorioDAO.listar());
+            }
             req.setAttribute("especialidades", especialidadDAO.listar());
             req.setAttribute("medicos", medicoDAO.listar());
             req.setAttribute("desde", desde);
@@ -87,6 +96,39 @@ public class ProgramacionMedicaServlet extends HttpServlet {
             req.setAttribute("error", "No se pudo cargar la programación médica: " + e.getMessage());
         }
         req.getRequestDispatcher(VISTA_LISTAR).forward(req, res);
+    }
+
+    private void crearConsultorio(HttpServletRequest req) {
+        Long sucursal = ServletUtil.enteroLargo(req, "sucursalConsultorio");
+        String nombre = ServletUtil.texto(req, "nombreConsultorio");
+        if (sucursal == null || nombre.isEmpty() || nombre.length() > 80) {
+            ServletUtil.guardarMensajeFlash(req, "error", "Indica la sucursal y un nombre de hasta 80 caracteres.");
+            return;
+        }
+        try {
+            consultorioDAO.crear(sucursal, nombre);
+            ServletUtil.guardarMensajeFlash(req, "mensaje", "Consultorio creado.");
+        } catch (SQLException e) {
+            ServletUtil.guardarMensajeFlash(req, "error", "No se pudo crear el consultorio. Verifica la sucursal y que el nombre esté disponible.");
+        }
+    }
+
+    private void asignarConsultorio(HttpServletRequest req) {
+        Long turno = ServletUtil.enteroLargo(req, "id");
+        Long consultorio = ServletUtil.enteroLargo(req, "idConsultorio");
+        if (turno == null) {
+            return;
+        }
+        try {
+            if (consultorioDAO.asignar(turno, consultorio)) {
+                ServletUtil.guardarMensajeFlash(req, "mensaje", consultorio == null
+                        ? "Se quitó el consultorio del turno." : "Consultorio asignado.");
+            } else {
+                ServletUtil.guardarMensajeFlash(req, "error", "El consultorio debe pertenecer a la sede del turno y estar libre durante todo el horario.");
+            }
+        } catch (SQLException e) {
+            ServletUtil.guardarMensajeFlash(req, "error", "No se pudo actualizar el consultorio del turno.");
+        }
     }
 
     private void guardarManual(HttpServletRequest req) {

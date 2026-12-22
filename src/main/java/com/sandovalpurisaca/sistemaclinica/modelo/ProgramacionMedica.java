@@ -55,6 +55,28 @@ public class ProgramacionMedica implements Serializable {
     private String nombreSucursal;
 
     @Transient
+    private Long idConsultorio;
+
+    @Transient
+    private String nombreConsultorio;
+
+    public Long getIdConsultorio() {
+        return idConsultorio;
+    }
+
+    public void setIdConsultorio(Long idConsultorio) {
+        this.idConsultorio = idConsultorio;
+    }
+
+    public String getNombreConsultorio() {
+        return nombreConsultorio;
+    }
+
+    public void setNombreConsultorio(String nombreConsultorio) {
+        this.nombreConsultorio = nombreConsultorio;
+    }
+
+    @Transient
     private long idEspecialidad;
 
     @Transient

@@ -3,6 +3,7 @@
 <%@ taglib prefix="fn" uri="jakarta.tags.functions" %>
 <c:set var="ctx" value="${pageContext.request.contextPath}" />
 <c:set var="u" value="${requestScope.usuarioActual}" />
+<c:set var="gestionaPacientes" value="${u.admin or u.recepcionista}" />
 <!DOCTYPE html>
 <html lang="es">
 <head>
@@ -18,7 +19,7 @@
         <div class="encabezado">
             <h1>Pacientes</h1>
             <div class="acciones">
-                <c:if test="${u.admin or u.recepcionista}">
+                <c:if test="${gestionaPacientes}">
                     <a class="btn" href="${ctx}/pacientes?accion=nuevo">+ Nuevo paciente</a>
                 </c:if>
             </div>
@@ -50,7 +51,7 @@
                     <th>Apellido materno</th>
                     <th>Teléfono</th>
                     <th>Correo</th>
-                    <th>Acciones</th>
+                    <c:if test="${gestionaPacientes}"><th>Acciones</th></c:if>
                 </tr>
                 </thead>
                 <tbody>
@@ -63,27 +64,14 @@
                         <td><c:out value="${p.apellidoMaterno}" /></td>
                         <td><c:out value="${p.telefono}" /></td>
                         <td><c:out value="${p.correo}" /></td>
-                        <td>
-                            <c:choose>
-                                <c:when test="${u.admin or u.recepcionista}">
-                                    <div class="acciones">
-                                        <a class="btn btn-sm btn-secundario" href="${ctx}/pacientes?accion=editar&amp;id=${p.idPaciente}">Editar</a>
-                                        <c:if test="${u.admin}">
-                                            <form method="post" action="${ctx}/pacientes" onsubmit="return confirm('¿Eliminar este paciente?');">
-                                                <input type="hidden" name="accion" value="eliminar">
-                                                <input type="hidden" name="id" value="${p.idPaciente}">
-                                                <button type="submit" class="btn btn-sm btn-peligro">Eliminar</button>
-                                            </form>
-                                        </c:if>
-                                    </div>
-                                </c:when>
-                                <c:otherwise><span class="texto-suave">Solo lectura</span></c:otherwise>
-                            </c:choose>
-                        </td>
+                        <c:if test="${gestionaPacientes}">
+                            <td><a class="btn btn-sm btn-secundario"
+                                   href="${ctx}/pacientes?accion=editar&amp;id=${p.idPaciente}">Editar</a></td>
+                        </c:if>
                     </tr>
                 </c:forEach>
                 <c:if test="${empty pacientes and empty error}">
-                    <tr><td colspan="8" class="vacio">No hay pacientes registrados.</td></tr>
+                    <tr><td colspan="${gestionaPacientes ? 8 : 7}" class="vacio">No hay pacientes registrados.</td></tr>
                 </c:if>
                 </tbody>
             </table>

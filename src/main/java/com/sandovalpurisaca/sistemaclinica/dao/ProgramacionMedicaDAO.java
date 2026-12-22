@@ -23,14 +23,18 @@ public class ProgramacionMedicaDAO {
             + "pm.duracion_cita_minutos, m.id_medico, "
             + "CONCAT(p.nombres, ' ', p.apellido_paterno, COALESCE(CONCAT(' ', p.apellido_materno), '')) AS nombre_medico, "
             + "s.id_sucursal, s.nombre AS nombre_sucursal, e.id_especialidad, e.nombre AS nombre_especialidad, "
-            + "(SELECT COUNT(*) FROM CitaMedica cm WHERE cm.id_programacion = pm.id_programacion AND cm.estado <> 'CANCELADA') AS total_citas "
+            + "ct.id_consultorio, c.nombre AS nombre_consultorio, "
+            + "(SELECT COUNT(*) FROM CitaMedica cm WHERE cm.id_programacion = pm.id_programacion "
+            + "AND cm.estado IN ('PROGRAMADA','CONFIRMADA','EN_ESPERA')) AS total_citas "
             + "FROM ProgramacionMedica pm "
             + "INNER JOIN MedicoAsignacion ma ON ma.id_asignacion = pm.id_asignacion "
             + "INNER JOIN Medico m ON m.id_medico = ma.id_medico "
             + "INNER JOIN Persona p ON p.id_persona = m.id_persona "
             + "INNER JOIN SucursalEspecialidad se ON se.id_sucursal_especialidad = ma.id_sucursal_especialidad "
             + "INNER JOIN Sucursal s ON s.id_sucursal = se.id_sucursal "
-            + "INNER JOIN Especialidad e ON e.id_especialidad = se.id_especialidad ";
+            + "INNER JOIN Especialidad e ON e.id_especialidad = se.id_especialidad "
+            + "LEFT JOIN ConsultorioTurno ct ON ct.id_programacion = pm.id_programacion "
+            + "LEFT JOIN Consultorio c ON c.id_consultorio = ct.id_consultorio ";
 
     public List<ProgramacionMedica> listar(LocalDate desde, LocalDate hasta, Long idSucursal, Long idEspecialidad, Long idMedico)
             throws SQLException {
@@ -232,6 +236,9 @@ public class ProgramacionMedicaDAO {
         pm.setNombreMedico(rs.getString("nombre_medico"));
         pm.setIdSucursal(rs.getLong("id_sucursal"));
         pm.setNombreSucursal(rs.getString("nombre_sucursal"));
+        long idConsultorio = rs.getLong("id_consultorio");
+        pm.setIdConsultorio(rs.wasNull() ? null : idConsultorio);
+        pm.setNombreConsultorio(rs.getString("nombre_consultorio"));
         pm.setIdEspecialidad(rs.getLong("id_especialidad"));
         pm.setNombreEspecialidad(rs.getString("nombre_especialidad"));
         pm.setTotalCitasActivas(rs.getInt("total_citas"));

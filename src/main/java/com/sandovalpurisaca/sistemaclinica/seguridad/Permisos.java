@@ -12,7 +12,7 @@ public final class Permisos {
 
     public static boolean permitido(String rol, String metodo, String ruta, String accion) {
         if (TipoUsuario.ADMINISTRADOR.equals(rol)) {
-            return true;
+            return permitidoAdministrador(metodo, ruta, accion);
         }
         if (TipoUsuario.RECEPCIONISTA.equals(rol)) {
             return permitidoRecepcion(metodo, ruta, accion);
@@ -26,26 +26,47 @@ public final class Permisos {
         return ruta.equals("/") || ruta.equals("/index.jsp") || ruta.equals("/api/perfil");
     }
 
+    private static boolean permitidoAdministrador(String metodo, String ruta, String accion) {
+        return switch (ruta) {
+            case "/pacientes" -> permitidoGestionPacientes(metodo, accion);
+            case "/citas" -> permitidoGestionReservas(metodo, accion);
+            case "/usuarios", "/medicos", "/clinicas", "/sucursales", "/especialidades",
+                 "/asignaciones", "/horarios", "/programaciones", "/TestJPA.jsp", "/TestConexion.jsp" -> true;
+            default -> permitidoInicioYApi(metodo, ruta);
+        };
+    }
+
     private static boolean permitidoRecepcion(String metodo, String ruta, String accion) {
-        if (ruta.equals("/pacientes")) {
-            if ("POST".equalsIgnoreCase(metodo)) {
-                return "guardar".equals(accion);
-            }
-            return esLectura(metodo)
-                    && (esListado(accion) || "nuevo".equals(accion) || "editar".equals(accion));
+        return switch (ruta) {
+            case "/pacientes" -> permitidoGestionPacientes(metodo, accion);
+            case "/citas" -> permitidoGestionReservas(metodo, accion)
+                    || ("POST".equalsIgnoreCase(metodo) && ("llegada".equals(accion) || "inasistencia".equals(accion)));
+            default -> permitidoSoloLecturaCatalogos(metodo, ruta, accion);
+        };
+    }
+
+    private static boolean permitidoGestionPacientes(String metodo, String accion) {
+        if ("POST".equalsIgnoreCase(metodo)) {
+            return "guardar".equals(accion);
         }
-        if (ruta.equals("/citas")) {
-            return true;
+        return esLectura(metodo) && (esListado(accion) || "nuevo".equals(accion) || "editar".equals(accion));
+    }
+
+    private static boolean permitidoGestionReservas(String metodo, String accion) {
+        if ("POST".equalsIgnoreCase(metodo)) {
+            return "reservar".equals(accion) || "confirmar".equals(accion) || "cancelar".equals(accion)
+                    || "reprogramar".equals(accion);
         }
-        return permitidoSoloLecturaCatalogos(metodo, ruta, accion);
+        return esLectura(metodo) && (esListado(accion) || "nueva".equals(accion)
+                || "detalle".equals(accion) || "reprogramar".equals(accion));
     }
 
     private static boolean permitidoMedico(String metodo, String ruta, String accion) {
         if (ruta.equals("/citas")) {
             if ("POST".equalsIgnoreCase(metodo)) {
-                return "confirmar".equals(accion) || "cancelar".equals(accion);
+                return "confirmar".equals(accion) || "cancelar".equals(accion) || "atender".equals(accion);
             }
-            return esLectura(metodo) && esListado(accion);
+            return esLectura(metodo) && (esListado(accion) || "detalle".equals(accion));
         }
         if (ruta.equals("/pacientes")) {
             return esLectura(metodo) && esListado(accion);
@@ -66,7 +87,7 @@ public final class Permisos {
             if ("POST".equalsIgnoreCase(metodo)) {
                 return "reservar".equals(accion) || "cancelar".equals(accion);
             }
-            return accion == null || accion.isEmpty() || "listar".equals(accion) || "nueva".equals(accion);
+            return esLectura(metodo) && (esListado(accion) || "nueva".equals(accion) || "detalle".equals(accion));
         }
         return permitidoInicioYApi(metodo, ruta);
     }
@@ -90,6 +111,6 @@ public final class Permisos {
         if (ruta.startsWith("/api/")) {
             return "GET".equalsIgnoreCase(metodo) || ruta.equals("/api/logout");
         }
-        return ruta.equals("/") || ruta.equals("/index.jsp") || ruta.startsWith("/assets/");
+        return ruta.equals("/") || ruta.equals("/index.jsp") || ruta.equals("/inicio") || ruta.startsWith("/assets/");
     }
 }

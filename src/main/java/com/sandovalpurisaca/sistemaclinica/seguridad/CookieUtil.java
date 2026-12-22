@@ -47,6 +47,7 @@ public final class CookieUtil {
     private static Cookie baseCookie(HttpServletRequest req) {
         Cookie cookie = new Cookie(COOKIE_NOMBRE, "");
         cookie.setHttpOnly(true);
+        cookie.setAttribute("SameSite", "Lax");
         cookie.setSecure(JwtUtil.isCookieSegura() || req.isSecure());
         cookie.setPath(req.getContextPath().isEmpty() ? "/" : req.getContextPath());
         return cookie;

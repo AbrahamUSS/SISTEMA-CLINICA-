@@ -22,6 +22,29 @@ public class CitaMedica implements Serializable {
     public static final String ESTADO_PROGRAMADA = "PROGRAMADA";
     public static final String ESTADO_CONFIRMADA = "CONFIRMADA";
     public static final String ESTADO_CANCELADA = "CANCELADA";
+    public static final String ESTADO_EN_ESPERA = "EN_ESPERA";
+    public static final String ESTADO_ATENDIDA = "ATENDIDA";
+    public static final String ESTADO_NO_ASISTIO = "NO_ASISTIO";
+
+    public static String etiquetaEstado(String estado) {
+        return switch (estado) {
+            case ESTADO_EN_ESPERA -> "En espera";
+            case ESTADO_NO_ASISTIO -> "No asistió";
+            default -> estado.substring(0, 1) + estado.substring(1).toLowerCase(java.util.Locale.ROOT);
+        };
+    }
+
+    public String getEtiquetaEstado() {
+        return etiquetaEstado(estado);
+    }
+
+    public boolean isPendiente() {
+        return ESTADO_PROGRAMADA.equals(estado) || ESTADO_CONFIRMADA.equals(estado);
+    }
+
+    public boolean isVencida() {
+        return !fecha.atTime(horaFin).isAfter(LocalDateTime.now());
+    }
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -67,6 +90,17 @@ public class CitaMedica implements Serializable {
 
     @Transient
     private String nombreSucursal;
+
+    @Transient
+    private String nombreConsultorio;
+
+    public String getNombreConsultorio() {
+        return nombreConsultorio;
+    }
+
+    public void setNombreConsultorio(String nombreConsultorio) {
+        this.nombreConsultorio = nombreConsultorio;
+    }
 
     public long getIdCita() {
         return idCita;

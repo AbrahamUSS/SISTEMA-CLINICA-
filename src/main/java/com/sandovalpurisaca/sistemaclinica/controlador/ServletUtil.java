@@ -3,6 +3,8 @@ package com.sandovalpurisaca.sistemaclinica.controlador;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpSession;
 
+import java.time.LocalDate;
+import java.time.format.DateTimeParseException;
 import java.util.List;
 
 /**
@@ -39,6 +41,14 @@ public final class ServletUtil {
             return Integer.parseInt(valor);
         } catch (NumberFormatException e) {
             return null;
+        }
+    }
+
+    public static LocalDate fecha(HttpServletRequest request, String nombre, LocalDate predeterminada) {
+        try {
+            return LocalDate.parse(texto(request, nombre));
+        } catch (DateTimeParseException e) {
+            return predeterminada;
         }
     }
 

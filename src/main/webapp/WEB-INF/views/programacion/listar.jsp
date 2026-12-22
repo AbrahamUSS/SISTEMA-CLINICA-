@@ -95,6 +95,21 @@
             </div>
         </c:if>
 
+        <c:if test="${u.admin}">
+            <form class="barra-filtros" method="post" action="${ctx}/programaciones">
+                <input type="hidden" name="accion" value="crearConsultorio">
+                <label class="filtro">Sucursal
+                    <select name="sucursalConsultorio" required>
+                        <option value="">Seleccionar</option>
+                        <c:forEach var="s" items="${sucursales}">
+                            <option value="${s.idSucursal}"><c:out value="${s.nombre}" /></option>
+                        </c:forEach>
+                    </select>
+                </label>
+                <label class="filtro">Nombre del consultorio <input name="nombreConsultorio" maxlength="80" required></label>
+                <button type="submit" class="btn btn-secundario">Crear consultorio</button>
+            </form>
+        </c:if>
         <form class="barra-filtros" method="get" action="${ctx}/programaciones">
             <input type="date" name="desde" value="${desde}">
             <input type="date" name="hasta" value="${hasta}">
@@ -129,6 +144,7 @@
                     <th>Sucursal</th>
                     <th>Especialidad</th>
                     <th>Médico</th>
+                    <th>Consultorio</th>
                     <th>Citas activas</th>
                     <th>Acciones</th>
                 </tr>
@@ -142,10 +158,32 @@
                         <td><c:out value="${pm.nombreSucursal}" /></td>
                         <td><c:out value="${pm.nombreEspecialidad}" /></td>
                         <td><c:out value="${pm.nombreMedico}" /></td>
+                        <td>
+                            <c:choose>
+                                <c:when test="${u.admin}">
+                                    <form method="post" action="${ctx}/programaciones" class="fila-inline">
+                                        <input type="hidden" name="accion" value="asignarConsultorio">
+                                        <input type="hidden" name="id" value="${pm.idProgramacion}">
+                                        <select name="idConsultorio" aria-label="Consultorio del turno">
+                                            <option value="">Sin asignar</option>
+                                            <c:forEach var="sala" items="${consultorios}">
+                                                <c:if test="${sala.idSucursal eq pm.idSucursal}">
+                                                    <option value="${sala.id}" ${sala.id eq pm.idConsultorio ? 'selected' : ''}><c:out value="${sala.nombre}" /></option>
+                                                </c:if>
+                                            </c:forEach>
+                                        </select>
+                                        <button type="submit" class="btn btn-sm btn-secundario">Asignar</button>
+                                    </form>
+                                </c:when>
+                                <c:otherwise><c:out value="${pm.nombreConsultorio}" default="Sin asignar" /></c:otherwise>
+                            </c:choose>
+                        </td>
                         <td>${pm.totalCitasActivas}</td>
                         <td>
                             <div class="acciones">
-                                <a class="btn btn-sm" href="${ctx}/citas?accion=nueva&amp;idProgramacion=${pm.idProgramacion}">Reservar cita</a>
+                                <c:if test="${u.admin or u.recepcionista}">
+                                    <a class="btn btn-sm" href="${ctx}/citas?accion=nueva&amp;idProgramacion=${pm.idProgramacion}">Reservar cita</a>
+                                </c:if>
                                 <c:if test="${u.admin}">
                                     <a class="btn btn-sm btn-secundario" href="${ctx}/programaciones?accion=bloqueos&amp;id=${pm.idProgramacion}">Bloqueos</a>
                                     <form method="post" action="${ctx}/programaciones" onsubmit="return confirm('¿Eliminar este turno?');">
@@ -159,7 +197,7 @@
                     </tr>
                 </c:forEach>
                 <c:if test="${empty programaciones and empty error}">
-                    <tr><td colspan="8" class="vacio">No hay turnos programados en el rango seleccionado.</td></tr>
+                    <tr><td colspan="9" class="vacio">No hay turnos programados en el rango seleccionado.</td></tr>
                 </c:if>
                 </tbody>
             </table>

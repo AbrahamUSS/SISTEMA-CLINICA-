@@ -1,7 +1,10 @@
 package com.sandovalpurisaca.sistemaclinica.controlador;
 
+import com.sandovalpurisaca.sistemaclinica.dao.CitaMedicaDAO;
 import com.sandovalpurisaca.sistemaclinica.dao.PacienteDAO;
 import com.sandovalpurisaca.sistemaclinica.modelo.Paciente;
+import com.sandovalpurisaca.sistemaclinica.seguridad.Permisos;
+import com.sandovalpurisaca.sistemaclinica.seguridad.UsuarioSesion;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.annotation.WebServlet;
 import jakarta.servlet.http.HttpServlet;
@@ -20,10 +23,15 @@ public class PacienteServlet extends HttpServlet {
     private static final String VISTA_LISTAR = "/WEB-INF/views/paciente/listar.jsp";
     private static final String VISTA_FORMULARIO = "/WEB-INF/views/paciente/formulario.jsp";
     private final PacienteDAO dao = new PacienteDAO();
+    private final CitaMedicaDAO citaDAO = new CitaMedicaDAO();
 
     @Override
     protected void doGet(HttpServletRequest req, HttpServletResponse res) throws ServletException, IOException {
         String accion = ServletUtil.texto(req, "accion");
+        if (!permitido(req, accion)) {
+            res.sendError(HttpServletResponse.SC_FORBIDDEN);
+            return;
+        }
         switch (accion) {
             case "nuevo" -> mostrarFormulario(req, res, new Paciente(), null);
             case "editar" -> editar(req, res);
@@ -35,21 +43,34 @@ public class PacienteServlet extends HttpServlet {
     protected void doPost(HttpServletRequest req, HttpServletResponse res) throws ServletException, IOException {
         req.setCharacterEncoding("UTF-8");
         String accion = ServletUtil.texto(req, "accion");
-        if ("guardar".equals(accion)) {
+        if (permitido(req, accion)) {
             guardar(req, res);
-        } else if ("eliminar".equals(accion)) {
-            eliminar(req, res);
         } else {
-            res.sendRedirect(req.getContextPath() + "/pacientes");
+            res.sendError(HttpServletResponse.SC_FORBIDDEN);
         }
+    }
+
+    private boolean permitido(HttpServletRequest req, String accion) {
+        UsuarioSesion usuario = (UsuarioSesion) req.getAttribute("usuarioActual");
+        return usuario != null && Permisos.permitido(usuario.getRol(), req.getMethod(), "/pacientes", accion);
     }
 
     private void listar(HttpServletRequest req, HttpServletResponse res) throws ServletException, IOException {
         ServletUtil.moverMensajeFlash(req);
         String q = ServletUtil.texto(req, "q");
+        req.setAttribute("q", q);
+        UsuarioSesion usuario = (UsuarioSesion) req.getAttribute("usuarioActual");
         try {
-            req.setAttribute("pacientes", dao.listar(q));
-            req.setAttribute("q", q);
+            if (usuario.isMedico()) {
+                Long idMedico = citaDAO.obtenerIdMedicoPorUsuario(usuario.getId());
+                if (idMedico == null) {
+                    req.setAttribute("error", "Tu usuario médico no está vinculado a un registro de médico.");
+                } else {
+                    req.setAttribute("pacientes", dao.listarPorMedico(q, idMedico));
+                }
+            } else {
+                req.setAttribute("pacientes", dao.listar(q));
+            }
         } catch (SQLException e) {
             req.setAttribute("error", "No se pudo cargar los pacientes: " + e.getMessage());
         }
@@ -121,23 +142,6 @@ public class PacienteServlet extends HttpServlet {
             errores.add("No se pudo guardar el paciente: " + e.getMessage());
             mostrarFormulario(req, res, pac, errores);
         }
-    }
-
-    private void eliminar(HttpServletRequest req, HttpServletResponse res) throws IOException {
-        Long id = ServletUtil.enteroLargo(req, "id");
-        if (id == null || id <= 0) {
-            ServletUtil.guardarMensajeFlash(req, "error", "Identificador de paciente no válido.");
-        } else {
-            try {
-                dao.eliminar(id);
-                ServletUtil.guardarMensajeFlash(req, "mensaje", "Paciente eliminado correctamente.");
-            } catch (SQLIntegrityConstraintViolationException e) {
-                ServletUtil.guardarMensajeFlash(req, "error", "No se puede eliminar el paciente porque tiene citas médicas registradas.");
-            } catch (SQLException e) {
-                ServletUtil.guardarMensajeFlash(req, "error", "No se pudo eliminar el paciente: " + e.getMessage());
-            }
-        }
-        res.sendRedirect(req.getContextPath() + "/pacientes");
     }
 
     private void mostrarFormulario(HttpServletRequest req, HttpServletResponse res, Paciente pac, List<String> errores)

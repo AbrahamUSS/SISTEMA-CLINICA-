@@ -69,7 +69,7 @@
                     </select>
                 </div>
                 <div class="campo">
-                    <label for="username">Username</label>
+                    <label for="username">Usuario para iniciar sesión</label>
                     <input type="text" id="username" name="username" maxlength="60" required>
                 </div>
                 <div class="campo">
@@ -86,8 +86,7 @@
             <table class="tabla">
                 <thead>
                 <tr>
-                    <th>Username</th>
-                    <th>Persona</th>
+                    <th>Nombre completo</th>
                     <th>Documento</th>
                     <th>Rol</th>
                     <th>Estado</th>
@@ -97,8 +96,7 @@
                 <tbody>
                 <c:forEach var="usr" items="${usuarios}">
                     <tr>
-                        <td><strong><c:out value="${usr.username}" /></strong></td>
-                        <td><c:out value="${usr.persona.nombreCompleto}" /></td>
+                        <td><strong><c:out value="${usr.persona.nombreCompleto}" /></strong></td>
                         <td><c:out value="${usr.persona.tipoDocumento}" /> <c:out value="${usr.persona.numeroDocumento}" /></td>
                         <td><span class="badge badge-rol"><c:out value="${usr.tipoUsuario.nombre}" /></span></td>
                         <td>

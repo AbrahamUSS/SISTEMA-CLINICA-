@@ -14,6 +14,14 @@ import java.util.List;
 public class PacienteDAO {
 
     public List<Paciente> listar(String busqueda) throws SQLException {
+        return listar(busqueda, null);
+    }
+
+    public List<Paciente> listarPorMedico(String busqueda, long idMedico) throws SQLException {
+        return listar(busqueda, idMedico);
+    }
+
+    private List<Paciente> listar(String busqueda, Long idMedico) throws SQLException {
         StringBuilder sql = new StringBuilder(
                 "SELECT pac.id_paciente, p.id_persona, p.tipo_documento, p.numero_documento, "
                 + "p.nombres, p.apellido_paterno, p.apellido_materno, p.telefono, p.correo "
@@ -23,16 +31,26 @@ public class PacienteDAO {
             sql.append("AND (p.numero_documento LIKE ? OR p.nombres LIKE ? "
                     + "OR p.apellido_paterno LIKE ? OR p.apellido_materno LIKE ?) ");
         }
+        if (idMedico != null) {
+            sql.append("AND EXISTS (SELECT 1 FROM CitaMedica cm "
+                    + "INNER JOIN ProgramacionMedica pm ON pm.id_programacion = cm.id_programacion "
+                    + "INNER JOIN MedicoAsignacion ma ON ma.id_asignacion = pm.id_asignacion "
+                    + "WHERE cm.id_paciente = pac.id_paciente AND ma.id_medico = ?) ");
+        }
         sql.append("ORDER BY p.apellido_paterno, p.apellido_materno, p.nombres");
 
         List<Paciente> lista = new ArrayList<>();
         try (Connection con = Conexion.getConexion();
              PreparedStatement ps = con.prepareStatement(sql.toString())) {
+            int parametro = 1;
             if (conFiltro) {
                 String patron = "%" + busqueda.trim() + "%";
                 for (int i = 1; i <= 4; i++) {
-                    ps.setString(i, patron);
+                    ps.setString(parametro++, patron);
                 }
+            }
+            if (idMedico != null) {
+                ps.setLong(parametro, idMedico);
             }
             try (ResultSet rs = ps.executeQuery()) {
                 while (rs.next()) {

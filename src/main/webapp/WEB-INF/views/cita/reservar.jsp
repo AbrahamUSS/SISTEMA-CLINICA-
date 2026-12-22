@@ -1,147 +1,162 @@
 <%@ page contentType="text/html;charset=UTF-8" pageEncoding="UTF-8" session="false" %>
 <%@ taglib prefix="c" uri="jakarta.tags.core" %>
 <c:set var="ctx" value="${pageContext.request.contextPath}" />
-<c:set var="u" value="${requestScope.usuarioActual}" />
+<c:set var="u" value="${usuarioActual}" />
+<c:set var="reprogramar" value="${not empty citaOriginal}" />
+<c:set var="accion" value="${reprogramar ? 'reprogramar' : 'nueva'}" />
+<c:set var="titulo" value="${reprogramar ? 'Reprogramar cita' : 'Reservar una cita'}" />
 <!DOCTYPE html>
 <html lang="es">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Reservar Cita Médica</title>
+    <title>${titulo} | Clínica San Rafael</title>
     <link rel="stylesheet" href="${ctx}/assets/css/estilos.css">
 </head>
 <body>
-<div class="layout">
+<div class="layout ${u.paciente ? 'layout-portal' : ''}">
     <jsp:include page="/WEB-INF/views/menu.jsp" />
     <main class="contenido">
-        <div class="encabezado">
-            <h1>Reservar Nueva Cita Médica</h1>
-            <a class="btn btn-secundario" href="${ctx}/citas">Volver a la agenda</a>
-        </div>
-
-        <c:if test="${not empty mensaje}">
-            <div class="alerta alerta-exito"><c:out value="${mensaje}" /></div>
-        </c:if>
-        <c:if test="${not empty error}">
-            <div class="alerta alerta-error"><c:out value="${error}" /></div>
-        </c:if>
-
-        <form class="barra-filtros" method="get" action="${ctx}/citas">
-            <input type="hidden" name="accion" value="nueva">
-            <select name="idSucursal">
-                <option value="">Todas las sucursales</option>
-                <c:forEach var="s" items="${sucursales}">
-                    <option value="${s.idSucursal}" ${s.idSucursal == filtroSucursal ? 'selected' : ''}><c:out value="${s.nombre}" /></option>
-                </c:forEach>
-            </select>
-            <select name="idEspecialidad">
-                <option value="">Todas las especialidades</option>
-                <c:forEach var="e" items="${especialidades}">
-                    <option value="${e.idEspecialidad}" ${e.idEspecialidad == filtroEspecialidad ? 'selected' : ''}><c:out value="${e.nombre}" /></option>
-                </c:forEach>
-            </select>
-            <select name="idMedico">
-                <option value="">Todos los médicos</option>
-                <c:forEach var="m" items="${medicos}">
-                    <option value="${m.idMedico}" ${m.idMedico == filtroMedico ? 'selected' : ''}><c:out value="${m.nombreCompleto}" /></option>
-                </c:forEach>
-            </select>
-            <button type="submit" class="btn btn-secundario">Buscar turnos</button>
-        </form>
-
-        <div class="grid-2" style="align-items:start">
-            <div class="tabla-contenedor">
-                <table class="tabla">
-                    <thead>
-                    <tr>
-                        <th>Fecha</th>
-                        <th>Horario</th>
-                        <th>Sucursal / Especialidad</th>
-                        <th>Médico</th>
-                        <th></th>
-                    </tr>
-                    </thead>
-                    <tbody>
-                    <c:forEach var="pm" items="${programaciones}">
-                        <tr class="${progSeleccionada != null and progSeleccionada.idProgramacion == pm.idProgramacion ? 'fila-activa' : ''}">
-                            <td>${pm.fecha}</td>
-                            <td>${pm.horaInicio} - ${pm.horaFin}<br><small class="texto-suave">${pm.duracionCitaMinutos} min/cita</small></td>
-                            <td><strong><c:out value="${pm.nombreEspecialidad}" /></strong><br><small class="texto-suave"><c:out value="${pm.nombreSucursal}" /></small></td>
-                            <td><c:out value="${pm.nombreMedico}" /></td>
-                            <td>
-                                <a class="btn btn-sm"
-                                   href="${ctx}/citas?accion=nueva&amp;idProgramacion=${pm.idProgramacion}&amp;idSucursal=${filtroSucursal}&amp;idEspecialidad=${filtroEspecialidad}&amp;idMedico=${filtroMedico}">
-                                    Ver horarios
-                                </a>
-                            </td>
-                        </tr>
-                    </c:forEach>
-                    <c:if test="${empty programaciones}">
-                        <tr><td colspan="5" class="vacio">No hay turnos programados próximos con esos filtros.</td></tr>
-                    </c:if>
-                    </tbody>
-                </table>
+        <header class="encabezado">
+            <div>
+                <h1>${titulo}</h1>
+                <c:if test="${reprogramar}"><p class="texto-suave"><c:out value="${citaOriginal.nombrePaciente}" /> · Horario actual: ${citaOriginal.fecha} a las ${citaOriginal.horaInicio}</p></c:if>
             </div>
+            <a class="btn btn-secundario" href="${ctx}/citas${reprogramar ? '?accion=detalle&id='.concat(citaOriginal.idCita) : ''}">Volver</a>
+        </header>
+        <jsp:include page="mensajes.jsp" />
+        <c:if test="${not sinPerfil}">
+            <ol class="pasos" aria-label="Pasos de la reserva">
+                <li class="${empty progSeleccionada ? 'paso-activo' : ''}">Especialidad y turno</li>
+                <li class="${not empty progSeleccionada and empty slotElegido ? 'paso-activo' : ''}">Horario</li>
+                <li class="${not empty slotElegido ? 'paso-activo' : ''}">Confirmación</li>
+            </ol>
 
-            <div class="formulario">
-                <c:choose>
-                    <c:when test="${progSeleccionada == null}">
-                        <h3 style="margin-top:0">1. Selecciona un turno</h3>
-                        <p class="texto-suave">Elige un turno de la lista de la izquierda para ver los horarios disponibles y completar tu reserva.</p>
-                    </c:when>
-                    <c:otherwise>
-                        <h3 style="margin-top:0">2. Completar reserva</h3>
-                        <p class="texto-suave">
-                            <strong><c:out value="${progSeleccionada.nombreMedico}" /></strong> —
-                            <c:out value="${progSeleccionada.nombreEspecialidad}" /> (<c:out value="${progSeleccionada.nombreSucursal}" />)<br>
-                            Fecha: <strong>${progSeleccionada.fecha}</strong>
-                        </p>
+            <form method="get" action="${ctx}/citas" class="barra-filtros">
+                <input type="hidden" name="accion" value="${accion}">
+                <c:if test="${reprogramar}"><input type="hidden" name="id" value="${citaOriginal.idCita}"></c:if>
+                <label class="filtro">Especialidad
+                    <select name="idEspecialidad">
+                        <option value="">Todas las especialidades</option>
+                        <c:forEach var="e" items="${especialidades}">
+                            <option value="${e.idEspecialidad}" ${e.idEspecialidad eq filtroEspecialidad ? 'selected' : ''}><c:out value="${e.nombre}" /></option>
+                        </c:forEach>
+                    </select>
+                </label>
+                <label class="filtro">Sucursal
+                    <select name="idSucursal">
+                        <option value="">Todas las sedes</option>
+                        <c:forEach var="s" items="${sucursales}">
+                            <option value="${s.idSucursal}" ${s.idSucursal eq filtroSucursal ? 'selected' : ''}><c:out value="${s.nombre}" /></option>
+                        </c:forEach>
+                    </select>
+                </label>
+                <label class="filtro">Médico
+                    <select name="idMedico">
+                        <option value="">Todos los médicos</option>
+                        <c:forEach var="m" items="${medicos}">
+                            <option value="${m.idMedico}" ${m.idMedico eq filtroMedico ? 'selected' : ''}><c:out value="${m.nombreCompleto}" /></option>
+                        </c:forEach>
+                    </select>
+                </label>
+                <button type="submit" class="btn btn-secundario">Buscar turnos</button>
+            </form>
 
-                        <form method="post" action="${ctx}/citas">
-                            <input type="hidden" name="accion" value="reservar">
-                            <input type="hidden" name="idProgramacion" value="${progSeleccionada.idProgramacion}">
-
-                            <c:if test="${not u.paciente}">
-                                <div class="campo">
-                                    <label for="idPaciente">Paciente</label>
-                                    <select id="idPaciente" name="idPaciente" required>
-                                        <option value="">-- Seleccione paciente --</option>
-                                        <c:forEach var="pac" items="${pacientes}">
-                                            <option value="${pac.idPaciente}">
-                                                <c:out value="${pac.nombreCompleto}" /> (<c:out value="${pac.numeroDocumento}" />)
-                                            </option>
-                                        </c:forEach>
-                                    </select>
-                                </div>
-                            </c:if>
-
-                            <div class="campo">
-                                <label>Horario disponible</label>
-                                <div class="slots-grid">
-                                    <c:forEach var="s" items="${slots}" varStatus="st">
-                                        <label class="slot-item ${s.disponible ? 'slot-libre' : 'slot-ocupado'}">
-                                            <input type="radio" name="slot" value="${s.horaInicio}|${s.horaFin}"
-                                                   ${s.disponible ? '' : 'disabled'} required>
-                                            <span>${s.horaInicio} - ${s.horaFin}</span>
-                                            <small><c:out value="${s.detalle}" /></small>
-                                        </label>
-                                    </c:forEach>
-                                </div>
-                            </div>
-
-                            <div class="campo">
-                                <label for="motivoCita">Motivo de la consulta</label>
-                                <input type="text" id="motivoCita" name="motivoCita" maxlength="250" placeholder="Ej. Control general, evaluación...">
-                            </div>
-
-                            <div class="acciones acciones-formulario">
-                                <button type="submit" class="btn">Confirmar reserva</button>
-                            </div>
-                        </form>
-                    </c:otherwise>
-                </c:choose>
+            <div class="reserva-grid">
+                <section class="panel panel-agenda">
+                    <h2>Turnos disponibles</h2>
+                    <div class="lista-turnos">
+                        <c:forEach var="turno" items="${programaciones}">
+                            <c:url var="rutaTurno" value="/citas">
+                                <c:param name="accion" value="${accion}" /><c:param name="id" value="${citaOriginal.idCita}" />
+                                <c:param name="idProgramacion" value="${turno.idProgramacion}" />
+                                <c:param name="idSucursal" value="${filtroSucursal}" /><c:param name="idEspecialidad" value="${filtroEspecialidad}" />
+                                <c:param name="idMedico" value="${filtroMedico}" />
+                            </c:url>
+                            <a class="turno-item ${turno.idProgramacion eq progSeleccionada.idProgramacion ? 'turno-activo' : ''}" href="<c:out value='${rutaTurno}' />">
+                                <span class="turno-hora"><strong>${turno.fecha}</strong><small>${turno.horaInicio}–${turno.horaFin}</small></span>
+                                <span><strong><c:out value="${turno.nombreMedico}" /></strong>
+                                    <small class="texto-suave"><c:out value="${turno.nombreEspecialidad}" /> · <c:out value="${turno.nombreSucursal}" /></small></span>
+                            </a>
+                        </c:forEach>
+                    </div>
+                    <c:if test="${empty programaciones}"><p class="texto-suave">No hay turnos próximos con estos filtros.</p></c:if>
+                </section>
+                <section class="panel panel-reserva">
+                    <c:choose>
+                        <c:when test="${empty progSeleccionada}">
+                            <h2>Elige un turno</h2>
+                            <p class="texto-suave">Selecciona un turno para consultar sus horas disponibles.</p>
+                        </c:when>
+                        <c:otherwise>
+                            <h2>${empty slotElegido ? 'Elige un horario' : 'Revisa tu cita'}</h2>
+                            <dl class="ficha-cita">
+                                <dt>Médico</dt><dd><c:out value="${progSeleccionada.nombreMedico}" /></dd>
+                                <dt>Especialidad</dt><dd><c:out value="${progSeleccionada.nombreEspecialidad}" /></dd>
+                                <dt>Sucursal</dt><dd><c:out value="${progSeleccionada.nombreSucursal}" /></dd>
+                                <c:if test="${not empty progSeleccionada.nombreConsultorio}">
+                                    <dt>Consultorio</dt><dd><c:out value="${progSeleccionada.nombreConsultorio}" /></dd>
+                                </c:if>
+                                <dt>Fecha</dt><dd>${progSeleccionada.fecha}</dd>
+                                <c:if test="${not empty slotElegido}"><dt>Hora</dt><dd>${slotElegido.horaInicio}–${slotElegido.horaFin}</dd></c:if>
+                            </dl>
+                            <c:choose>
+                                <c:when test="${empty slotElegido}">
+                                    <form method="get" action="${ctx}/citas">
+                                        <input type="hidden" name="accion" value="${accion}">
+                                        <input type="hidden" name="idProgramacion" value="${progSeleccionada.idProgramacion}">
+                                        <input type="hidden" name="id" value="${citaOriginal.idCita}">
+                                        <input type="hidden" name="idSucursal" value="${filtroSucursal}">
+                                        <input type="hidden" name="idEspecialidad" value="${filtroEspecialidad}">
+                                        <input type="hidden" name="idMedico" value="${filtroMedico}">
+                                        <fieldset class="grupo-horarios">
+                                            <legend>Horarios</legend>
+                                            <div class="slots-grid">
+                                                <c:forEach var="s" items="${slots}">
+                                                    <label class="slot-item ${s.disponible ? 'slot-libre' : 'slot-ocupado'}">
+                                                        <input type="radio" name="slot" value="${s.horaInicio}|${s.horaFin}" ${s.disponible ? '' : 'disabled'} required>
+                                                        <span>${s.horaInicio}</span>
+                                                        <c:if test="${not s.disponible}"><small>No disponible</small></c:if>
+                                                    </label>
+                                                </c:forEach>
+                                            </div>
+                                        </fieldset>
+                                        <button class="btn btn-bloque" type="submit" ${not hayDisponibles ? 'disabled' : ''}>Continuar</button>
+                                        <c:if test="${not hayDisponibles}"><p class="texto-suave">No quedan horarios disponibles en este turno.</p></c:if>
+                                    </form>
+                                </c:when>
+                                <c:otherwise>
+                                    <form method="post" action="${ctx}/citas">
+                                        <input type="hidden" name="accion" value="${reprogramar ? 'reprogramar' : 'reservar'}">
+                                        <input type="hidden" name="id" value="${citaOriginal.idCita}">
+                                        <input type="hidden" name="idProgramacion" value="${progSeleccionada.idProgramacion}">
+                                        <input type="hidden" name="slot" value="<c:out value='${valorSlot}' />">
+                                        <c:if test="${not reprogramar and not u.paciente}">
+                                            <div class="campo">
+                                                <label for="idPaciente">Paciente</label>
+                                                <select id="idPaciente" name="idPaciente" required>
+                                                    <option value="">Seleccionar paciente</option>
+                                                    <c:forEach var="p" items="${pacientes}">
+                                                        <option value="${p.idPaciente}"><c:out value="${p.nombreCompleto}" /> · <c:out value="${p.numeroDocumento}" /></option>
+                                                    </c:forEach>
+                                                </select>
+                                            </div>
+                                        </c:if>
+                                        <c:if test="${not reprogramar}">
+                                            <div class="campo">
+                                                <label for="motivoCita">Motivo de la consulta (opcional)</label>
+                                                <textarea id="motivoCita" name="motivoCita" maxlength="250" rows="2"></textarea>
+                                            </div>
+                                        </c:if>
+                                        <button class="btn btn-bloque" type="submit">${reprogramar ? 'Guardar nuevo horario' : 'Confirmar reserva'}</button>
+                                    </form>
+                                </c:otherwise>
+                            </c:choose>
+                        </c:otherwise>
+                    </c:choose>
+                </section>
             </div>
-        </div>
+        </c:if>
     </main>
 </div>
 </body>
